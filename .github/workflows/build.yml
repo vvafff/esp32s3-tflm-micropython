@@ -118,6 +118,36 @@ jobs:
                   with open(path, "w") as f:
                       f.write(s2)
           EOF
+      - name: Patch camera error reporting
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path(
+              "tflm-examples/micropython-modules/"
+              "micropython-camera-driver/modcamera.c"
+          )
+
+          source = path.read_text()
+
+          old = 'mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("Camera Init Failed"));'
+
+          new = '''mp_raise_msg_varg(
+              &mp_type_OSError,
+              MP_ERROR_TEXT("Camera Init Failed: 0x%x"),
+              (unsigned int)err
+          );'''
+
+          if source.count(old) != 1:
+              raise RuntimeError("Instruction introuvable ou ambiguë")
+
+          source = source.replace(old, new, 1)
+
+          path.write_text(source)
+
+          print("Correctif applique avec succes")
+          PY    
 
       - name: Build mpy-cross
         run: |
