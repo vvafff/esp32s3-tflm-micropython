@@ -146,6 +146,31 @@ jobs:
 
           print("Correctif applique avec succes")
           '     
+      - name: Force camera buffers in PSRAM
+        shell: bash
+        run: |
+          python3 -c '
+          from pathlib import Path
+
+          path = Path("tflm-examples/micropython-modules/micropython-camera-driver/modcamera.c")
+
+          source = path.read_text()
+
+          old = "esp_err_t err = esp_camera_init(&camera->config);"
+
+          new = """camera->config.fb_location = CAMERA_FB_IN_PSRAM;
+
+          esp_err_t err = esp_camera_init(&camera->config);"""
+
+          if source.count(old) != 1:
+              raise RuntimeError("Appel esp_camera_init introuvable ou ambigu")
+
+          source = source.replace(old, new, 1)
+
+          path.write_text(source)
+
+          print("Buffers camera forces en PSRAM")
+          '          
       - name: Build mpy-cross
         run: |
           make -C micropython/mpy-cross -j$(nproc)
