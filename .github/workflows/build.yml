@@ -170,6 +170,70 @@ jobs:
           path.write_text(source)
 
           print("Buffers camera forces en PSRAM")
+          '       
+      - name: Add PSRAM diagnostics
+        shell: bash
+        run: |
+          python3 -c '
+          from pathlib import Path
+
+          path = Path("tflm-examples/micropython-modules/micropython-camera-driver/modcamera.c")
+
+          source = path.read_text()
+
+          # Ajouter les fonctions de gestion mémoire
+          header = "#include \"esp_heap_caps.h\""
+
+          if header not in source:
+              source = header + "\n" + source
+
+          # Ajouter les mesures avant initialisation
+          target = "esp_err_t err = esp_camera_init(&camera->config);"
+
+          replacement = """size_t psram_total =
+              heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+
+          size_t psram_free =
+              heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+
+          size_t psram_largest =
+              heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+
+          esp_err_t err = esp_camera_init(&camera->config);"""
+
+          if source.count(target) != 1:
+              raise RuntimeError("Appel esp_camera_init introuvable")
+
+          source = source.replace(target, replacement, 1)
+
+          # Enrichir le message erreur MicroPython
+          old = "Camera Init Failed: 0x%x"
+
+          new = "Camera Init Failed: 0x%x PSRAM total=%u free=%u largest=%u"
+
+          if source.count(old) < 1:
+              raise RuntimeError("Correctif erreur precedent absent")
+
+          source = source.replace(old, new)
+
+          # Ajouter les arguments dans exception MicroPython
+          old_args = """MP_ERROR_TEXT("Camera Init Failed: 0x%x PSRAM total=%u free=%u largest=%u"),
+              (unsigned int)err"""
+
+          new_args = """MP_ERROR_TEXT("Camera Init Failed: 0x%x PSRAM total=%u free=%u largest=%u"),
+              (unsigned int)err,
+              (unsigned int)psram_total,
+              (unsigned int)psram_free,
+              (unsigned int)psram_largest"""
+
+          if source.count(old_args) != 1:
+              raise RuntimeError("Arguments exception introuvables")
+
+          source = source.replace(old_args, new_args, 1)
+
+          path.write_text(source)
+
+          print("Diagnostic PSRAM ajoute avec succes")
           '          
       - name: Build mpy-cross
         run: |
