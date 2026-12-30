@@ -247,7 +247,23 @@ jobs:
             USER_C_MODULES=/__w/esp32s3-tflm-micropython/esp32s3-tflm-micropython/tflm-examples/micropython-modules/micropython.cmake \
             -j$(nproc)
           cp build-ESP32_GENERIC_S3-SPIRAM_OCT/firmware.bin /__w/esp32s3-tflm-micropython/esp32s3-tflm-micropython/esp32s3-n16r8-tflm-micropython.bin
+          
+      - name: Check PSRAM configuration
+        shell: bash
+        run: |
+          CONFIG="micropython/ports/esp32/build-ESP32_GENERIC_S3-SPIRAM_OCT/sdkconfig"
 
+          if [ ! -f "$CONFIG" ]; then
+            echo "ERREUR : sdkconfig introuvable"
+            exit 1
+          fi
+
+          echo "=== Configuration PSRAM ==="
+          grep -E '^(CONFIG_SPIRAM|# CONFIG_SPIRAM)' "$CONFIG" || true
+
+          echo "=== Configuration Flash ==="
+          grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE' "$CONFIG" || true
+          
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
