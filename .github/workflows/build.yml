@@ -234,7 +234,65 @@ jobs:
           path.write_text(source)
 
           print("Diagnostic PSRAM ajoute avec succes")
-          '          
+          '         
+      - name: Add PSRAM initialization diagnostics
+        shell: bash
+        run: |
+          python3 -c '
+          from pathlib import Path
+
+          path = Path("tflm-examples/micropython-modules/micropython-camera-driver/modcamera.c")
+
+          source = path.read_text()
+
+          # Ajouter le fichier d'en-tete PSRAM
+          header = "#include \"esp_psram.h\""
+
+          if header not in source:
+              source = header + "\n" + source
+
+          # Ajouter les mesures avant esp_camera_init
+          target = "esp_err_t err = esp_camera_init(&camera->config);"
+
+          replacement = """bool psram_initialized = esp_psram_is_initialized();
+          size_t psram_size = esp_psram_get_size();
+
+          esp_err_t err = esp_camera_init(&camera->config);"""
+
+          if source.count(target) != 1:
+              raise RuntimeError("Appel esp_camera_init introuvable")
+
+          source = source.replace(target, replacement, 1)
+
+          # Modifier le message erreur MicroPython
+          old = "Camera Init Failed: 0x%x PSRAM total=%u free=%u largest=%u"
+
+          new = "Camera Init Failed: 0x%x PSRAM initialized=%d size=%u total=%u free=%u largest=%u"
+
+          if source.count(old) < 1:
+              raise RuntimeError("Diagnostic PSRAM precedent introuvable")
+
+          source = source.replace(old, new)
+
+          # Ajouter les nouveaux arguments
+          old_args = """(unsigned int)err,
+              (unsigned int)psram_total"""
+
+          new_args = """(unsigned int)err,
+              (int)psram_initialized,
+              (unsigned int)psram_size,
+              (unsigned int)psram_total"""
+
+          if source.count(old_args) != 1:
+              raise RuntimeError("Arguments exception introuvables")
+
+          source = source.replace(old_args, new_args, 1)
+
+          path.write_text(source)
+
+          print("Diagnostic initialisation PSRAM ajoute")
+          '
+          
       - name: Build mpy-cross
         run: |
           make -C micropython/mpy-cross -j$(nproc)
