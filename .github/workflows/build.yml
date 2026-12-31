@@ -264,7 +264,8 @@ jobs:
           old = "Camera Init Failed: 0x%x PSRAM total=%u free=%u largest=%u"
           new = "Camera Init Failed: 0x%x PSRAM initialized=%d size=%u total=%u free=%u largest=%u"
 
-          if source.count(old) != 2:
+          if source.count(old) != 1:
+              print("Occurrences trouvees :", source.count(old))
               raise RuntimeError("Message PSRAM introuvable ou inattendu")
 
           source = source.replace(old, new)
